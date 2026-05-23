@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>マニマニスタンプボックス</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#2b2d31] text-gray-200 min-h-screen flex flex-col font-sans">
+
+  <header class="py-8 px-4 text-center bg-[#1e1f22] border-b border-[#1f2023] shadow-md">
+    <h1 class="text-3xl font-extrabold text-white tracking-wider mb-2">マニマニスタンプボックス</h1>
+    <p class="text-sm text-gray-400">クリックでリンクをコピー！Discordでそのまま使えるスタンプ配布サイト</p>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-8">
+    <div id="stamp-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+      <div id="loading" class="col-span-full text-center py-12 text-gray-400 animate-pulse">
+        スタンプを読み込み中...
+      </div>
+    </div>
+  </main>
+
+  <footer class="bg-[#111214] text-gray-400 py-8 px-4 mt-12 border-t border-[#1e1f22]">
+    <div class="max-w-4xl mx-auto text-center space-y-4">
+      
+      <div class="bg-[#1e1f22] p-4 rounded-lg inline-block text-left border border-yellow-600/20 max-w-xl w-full">
+        <p class="text-yellow-500 font-bold text-xs mb-1">⚠️ 利用規約</p>
+        <p class="text-sm text-gray-300 leading-relaxed">
+          基本ご自由にお使いください。ただしDiscordスタンプ以外の用途の使用はご遠慮ください。
+        </p>
+      </div>
+
+      <div class="text-xs text-gray-500 pt-2">
+        <p class="mt-1">制作: 夢野</p>
+      </div>
+
+    </div>
+  </footer>
+
+  <script>
+    // microCMSの設定（いただいた情報をセットしています）
+    const SERVICE_DOMAIN = 'manimani';
+    const API_ENDPOINT = 'stamp';
+    const API_KEY = '6FswU4rd99cowJK2lUVQvwZoIwp1uWUmAq1j';
+
+    const grid = document.getElementById('stamp-grid');
+    const loading = document.getElementById('loading');
+
+    // クリップボードにURLをコピーする関数
+    async function copyToClipboard(url, button) {
+      try {
+        await navigator.clipboard.writeText(url);
+        
+        // 元のボタンの文字を一時的に保存
+        const originalText = button.innerHTML;
+        // 「コピーしたよ！」の演出
+        button.innerHTML = '✨ Copied!';
+        button.classList.remove('bg-[#5865f2]', 'bg-[#4e5058]');
+        button.classList.add('bg-green-600');
+
+        // 1.5秒後に元に戻す
+        setTimeout(() => {
+          button.innerHTML = originalText;
+          button.classList.remove('bg-green-600');
+          if (button.dataset.type === 'static') {
+            button.classList.add('bg-[#4e5058]');
+          } else {
+            button.classList.add('bg-[#5865f2]');
+          }
+        }, 1500);
+      } catch (err) {
+        alert('コピーに失敗しました。URLを直接コピーしてください: ' + url);
+      }
+    }
+
+    // microCMSからデータを取得して画面に表示する関数
+    async function fetchStamps() {
+      try {
+        const response = await fetch(`https://${SERVICE_DOMAIN}.microcms.io/api/v1/${API_ENDPOINT}`, {
+          headers: {
+            'X-MICROCMS-API-KEY': API_KEY
+          }
+        });
+        
+        if (!response.ok) throw new Error('データの取得に失敗しました');
+        
+        const data = await response.json();
+        
+        // 読み込み中表示を消す
+        loading.remove();
+
+        // スタンプを1つずつ画面に組み立てていく
+        data.contents.forEach(stamp => {
+          // 静止画かアニメーション、どちらかある方をデフォルトのプレビュー画像にする
+          const defaultPreview = stamp.animation_image?.url || stamp.static_image?.url || '';
+          
+          const card = document.createElement('div');
+          card.className = 'bg-[#2b2d31] rounded-xl overflow-hidden shadow-lg border border-[#3f4147] flex flex-col';
+
+          // 静止画ボタンとアニメーションボタンのHTMLを条件付きで作る
+          let staticButtons = '';
+          let animationButtons = '';
+
+          // 静止画データがある場合
+          if (stamp.static_image?.url) {
+            staticButtons = `
+              <div class="flex-1 flex flex-col gap-1 bg-[#232428] p-2 rounded border border-gray-700/50">
+                <span class="text-[10px] text-gray-400 text-center font-bold">静止画</span>
+                <button onclick="copyToClipboard('${stamp.static_image.url}', this)" data-type="static" class="w-full bg-[#4e5058] hover:bg-[#6d6f78] text-white py-1 rounded font-medium transition-colors">🔗 コピー</button>
+                <a href="${stamp.static_image.url}" download="${stamp.title}_static" target="_blank" class="w-full bg-[#3b3e45] hover:bg-[#4e5058] text-center text-gray-300 py-0.5 rounded transition-colors text-[11px]">💾 DL</a>
+              </div>
+            `;
+          }
+
+          // アニメーションデータがある場合
+          if (stamp.animation_image?.url) {
+            animationButtons = `
+              <div class="flex-1 flex flex-col gap-1 bg-[#232428] p-2 rounded border border-gray-700/50">
+                <span class="text-[10px] text-[#5865f2] text-center font-bold">アニメ</span>
+                <button onclick="copyToClipboard('${stamp.animation_image.url}', this)" data-type="anime" class="w-full bg-[#5865f2] hover:bg-[#4752c4] text-white py-1 rounded font-medium transition-colors">🔗 コピー</button>
+                <a href="${stamp.animation_image.url}" download="${stamp.title}_animation" target="_blank" class="w-full bg-[#3b3e45] hover:bg-[#4e5058] text-center text-gray-300 py-0.5 rounded transition-colors text-[11px]">💾 DL</a>
+              </div>
+            `;
+          }
+
+          // カードの中身を組み立て
+          card.innerHTML = `
+            <div class="relative w-full aspect-square flex items-center justify-center p-4 bg-[#1e1f22]" 
+                 style="background: repeating-linear-gradient(45deg, #1e1f22, #1e1f22 10px, #232428 10px, #232428 20px);">
+              <img src="${defaultPreview}" alt="${stamp.title}" class="max-w-full max-h-full object-contain" loading="lazy" />
+            </div>
+
+            <div class="p-3 flex-1 flex flex-col justify-between">
+              <h3 class="text-gray-100 font-semibold text-sm mb-3 truncate text-center" title="${stamp.title}">${stamp.title}</h3>
+              
+              <div class="flex gap-2 text-xs">
+                ${staticButtons}
+                ${animationButtons}
+              </div>
+            </div>
+          `;
+
+          grid.appendChild(card);
+        });
+
+      } catch (error) {
+        console.error(error);
+        grid.innerHTML = `<div class="col-span-full text-center py-12 text-red-400">スタンプの読み込みに失敗しました。設定を確認してください。</div>`;
+      }
+    }
+
+    // ページが開かれたときに実行
+    fetchStamps();
+  </script>
+</body>
+</html>
